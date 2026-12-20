@@ -4,8 +4,15 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>👔 직업 변신 사진관 — Career Photo Studio</title>
+<meta name="description" content="사진 한 장으로 의사·셰프·우주비행사 등 8가지 직업의 미래 모습을 만나 보는 진로 체험 직업카드 메이커. 내 Gemini API 키로 바로 써요." />
+<meta name="theme-color" content="#0a0613" />
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="ko_KR" />
+<meta property="og:url" content="https://career-photo-studio.vercel.app/" />
 <meta property="og:title" content="직업 변신 사진관" />
 <meta property="og:description" content="내 사진을 8가지 직업 모습으로! 진로 체험 직업카드 메이커" />
+<meta name="twitter:card" content="summary" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%91%94%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -41,6 +48,19 @@
   #image-modal.hidden { display: none !important; }
   #image-modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(5,2,15,0.85); backdrop-filter: blur(8px); }
   .card-print { aspect-ratio: 13/10; }
+  #image-modal .modal-box { display: flex; flex-direction: column; align-items: center; gap: .75rem; max-width: 100%; }
+
+  /* 키보드 포커스가 잘 보이도록 */
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+  #image-upload:focus-visible + label { outline: 3px solid #93c5fd; outline-offset: 3px; }
+  .career-opt:has(input:focus-visible) { outline: 3px solid #93c5fd; outline-offset: 2px; }
+  .career-opt input:focus-visible { outline: none; }
+  #drop-zone.dragging { border-color: rgba(96,165,250,0.7); background: rgba(96,165,250,0.08); }
+
+  .step { display:inline-flex; align-items:center; gap:8px; font-size:.8rem; font-weight:800; color:#d6d3d1; letter-spacing:.02em; }
+  .step b { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:999px;
+    background: linear-gradient(135deg, #2563eb, #047857); color:#fff; font-size:.75rem; }
+  #progress-bar { transition: width .5s ease; }
 
   /* ── Before/After Slider ── */
   .ba-wrap { position: relative; width: 100%; height: 100%; overflow: hidden; cursor: ew-resize; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
@@ -53,100 +73,129 @@
   .ba-knob { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 36px; height: 36px; border-radius: 50%; background: white; box-shadow: 0 4px 16px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; color: #1a0e2e; font-weight: 900; font-size: 18px; pointer-events: none; }
   .ba-label { position: absolute; top: 8px; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.05em; color: white; background: rgba(0,0,0,0.6); pointer-events: none; }
   .ba-label.before-label { left: 8px; }
-  .ba-label.after-label { right: 8px; background: rgba(96,165,250,0.85); }
+  .ba-label.after-label { right: 8px; background: rgba(37,99,235,0.92); }
+
+  /* 움직임 줄이기 설정을 켠 사용자에게는 배경·글자 애니메이션을 멈춤 */
+  @media (prefers-reduced-motion: reduce) {
+    .aurora::before, .aurora::after, .gradient-text { animation: none; }
+    .cta, .cta::after, #progress-bar { transition: none; }
+    .cta:hover { transform: none; }
+    .animate-spin { animation-duration: 2.4s; }
+  }
 </style>
 </head>
 <body>
-<div class="aurora"></div>
+<div class="aurora" aria-hidden="true"></div>
 
-<div class="container mx-auto px-4 py-8 md:py-12 max-w-6xl relative z-10">
+<div id="app" class="container mx-auto px-4 py-8 md:py-12 max-w-6xl relative z-10">
   <header class="text-center mb-10">
     <span class="pill mb-3">🎯 진로 체험 · Gemini 2.5 Flash Image</span>
-    <h1 class="text-4xl md:text-6xl font-black mt-3"><span class="gradient-text">👔 직업 변신 사진관</span></h1>
-    <p class="mt-3 text-stone-300 text-base md:text-lg">내 사진 한 장으로 8가지 직업의 미래 모습을 만나보세요!</p>
+    <h1 class="text-4xl md:text-6xl font-black mt-3 break-keep"><span aria-hidden="true">👔</span> <span class="gradient-text">직업 변신 사진관</span></h1>
+    <p class="mt-3 text-stone-300 text-base md:text-lg break-keep">내 사진 한 장으로 8가지 직업의 미래 모습을 만나보세요!</p>
   </header>
 
   <section id="upload-section" class="space-y-6">
-    <div class="glass rounded-3xl p-8 text-center">
+    <div id="drop-zone" class="glass rounded-3xl p-6 sm:p-8 text-center border border-dashed border-white/10 transition-colors">
+      <p class="step mb-4"><b>1</b>사진 올리기</p>
       <div id="image-placeholder">
-        <div class="text-5xl mb-3">📸</div>
-        <p class="text-lg font-semibold text-stone-200">변신할 얼굴 사진을 올려주세요</p>
-        <p class="text-sm text-stone-500 mt-1">얼굴이 잘 보이는 정면 사진일수록 결과가 좋아요</p>
+        <div class="text-5xl mb-3" aria-hidden="true">📸</div>
+        <p class="text-lg font-semibold text-stone-200 break-keep">변신할 얼굴 사진을 올려주세요</p>
+        <p class="text-sm text-stone-400 mt-1 break-keep">얼굴이 잘 보이는 정면 사진일수록 결과가 좋아요</p>
+        <p class="hidden sm:block text-xs text-stone-400 mt-1">사진 파일을 여기로 끌어다 놓아도 돼요</p>
       </div>
       <div id="image-preview-container" class="hidden">
-        <img id="image-preview" class="max-h-72 mx-auto rounded-2xl object-contain" alt="원본 사진" />
+        <img id="image-preview" class="max-h-72 mx-auto rounded-2xl object-contain" alt="올린 원본 사진" />
       </div>
+      <input id="image-upload" type="file" accept="image/*" class="sr-only" />
       <label for="image-upload" id="upload-label"
-             class="cta inline-block mt-6 bg-gradient-to-r from-blue-500 to-emerald-500 text-white font-bold py-3 px-7 rounded-2xl shadow-lg cursor-pointer">
+             class="cta inline-flex items-center justify-center min-h-[48px] mt-6 bg-gradient-to-r from-blue-600 to-emerald-700 text-white font-bold py-3 px-7 rounded-2xl shadow-lg cursor-pointer">
         📷 사진 선택하기
       </label>
-      <input id="image-upload" type="file" accept="image/*" class="hidden" />
     </div>
 
     <div class="glass rounded-3xl p-6">
-      <label class="block text-sm font-semibold text-stone-300 mb-2">Google Gemini API Key</label>
-      <input type="password" id="api-key" autocomplete="off"
-             class="w-full px-4 py-3 bg-black/30 border border-white/10 rounded-xl text-stone-200 placeholder-stone-600 focus:outline-none focus:border-blue-400"
+      <label for="api-key" class="step mb-3"><b>2</b>Google Gemini API Key</label>
+      <input type="password" id="api-key" autocomplete="off" spellcheck="false" aria-describedby="api-key-help"
+             class="w-full px-4 py-3 bg-black/30 border border-white/10 rounded-xl text-stone-200 placeholder-stone-500 focus:outline-none focus:border-blue-400"
              placeholder="AIza 로 시작하는 API 키를 붙여넣으세요" />
-      <p class="mt-2 text-xs text-stone-500 text-right">
-        키가 없으신가요? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-blue-300 hover:underline">여기서 무료 발급</a>
-      </p>
+      <div class="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-stone-400">
+        <p id="api-key-help">🔒 키는 이 화면에서만 쓰고 어디에도 저장하지 않아요.</p>
+        <p>키가 없으신가요? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-blue-300 underline-offset-2 hover:underline">여기서 무료 발급</a></p>
+      </div>
     </div>
 
     <div id="generate-area" class="hidden">
       <div class="glass rounded-3xl p-6">
-        <div class="flex items-center justify-between mb-4">
+        <div class="flex items-start justify-between gap-3 mb-4">
           <div>
-            <h3 class="text-lg font-bold text-stone-200">변신할 직업 선택</h3>
-            <p class="text-xs text-stone-500 mt-1">원하는 직업을 골라주세요 (1~8개)</p>
+            <h3 class="step"><b>3</b>변신할 직업 선택</h3>
+            <p class="text-xs text-stone-400 mt-2">원하는 직업을 골라주세요 (1~8개)</p>
           </div>
-          <div class="text-right">
-            <p class="text-xs text-stone-500">선택됨</p>
-            <p class="text-2xl font-black gradient-text"><span id="sel-count">1</span><span class="text-sm text-stone-500"> / 8</span></p>
+          <div class="text-right shrink-0">
+            <p class="text-xs text-stone-400">선택됨</p>
+            <p class="text-2xl font-black"><span id="sel-count" class="gradient-text">1</span><span class="text-sm text-stone-400"> / 8</span></p>
           </div>
         </div>
         <div id="career-checkboxes" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
-        <div class="flex justify-center gap-2 mt-4 text-xs">
-          <button id="select-all" class="text-stone-400 hover:text-white px-3 py-1 rounded-full bg-white/5 hover:bg-white/10">전체 선택</button>
-          <button id="clear-all" class="text-stone-400 hover:text-white px-3 py-1 rounded-full bg-white/5 hover:bg-white/10">전체 해제</button>
+        <div class="flex justify-center gap-2 mt-4 text-sm">
+          <button id="select-all" class="min-h-[44px] px-5 rounded-full font-semibold text-stone-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10">전체 선택</button>
+          <button id="clear-all" class="min-h-[44px] px-5 rounded-full font-semibold text-stone-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10">전체 해제</button>
         </div>
       </div>
 
       <div class="text-center mt-6">
-        <p class="text-xs text-stone-500 mb-3">💡 이미지 생성에는 API 비용이 발생합니다. 필요한 만큼만 선택해 주세요.</p>
+        <p class="text-xs text-stone-400 mb-3 break-keep">💡 이미지 생성에는 API 비용이 발생합니다. 필요한 만큼만 선택해 주세요.</p>
         <button id="generate-btn" disabled
-                class="cta bg-gradient-to-r from-blue-500 via-emerald-500 to-violet-500 text-white font-bold text-lg px-10 py-4 rounded-2xl shadow-xl disabled:opacity-40 disabled:cursor-not-allowed">
-          <span id="gen-icon">✨</span> <span id="gen-label">선택한 1개 직업 변신!</span>
+                class="cta bg-gradient-to-r from-blue-600 via-emerald-700 to-violet-600 text-white font-bold text-lg px-8 sm:px-10 py-4 rounded-2xl shadow-xl disabled:opacity-40 disabled:cursor-not-allowed">
+          <span id="gen-icon" aria-hidden="true">✨</span> <span id="gen-label">선택한 1개 직업 변신!</span>
         </button>
       </div>
     </div>
 
-    <div id="error-msg" class="hidden glass rounded-2xl p-4 text-center text-rose-300 border-rose-500/30 bg-rose-500/10"></div>
+    <div id="error-msg" role="alert" class="hidden glass rounded-2xl p-4 text-center text-rose-200 border-rose-500/30 bg-rose-500/10 break-keep"></div>
   </section>
 
-  <section id="results-section" class="hidden mt-16">
+  <section id="results-section" class="hidden mt-16" aria-labelledby="result-title">
     <div class="text-center mb-8">
       <h2 class="text-3xl md:text-4xl font-black"><span id="result-title" class="gradient-text">8가지 직업 변신 결과</span></h2>
-      <p class="text-stone-400 mt-2">마음에 드는 직업카드를 골라 인쇄해 보세요!</p>
-      <p id="progress" role="status" aria-live="polite" class="text-sm text-stone-300 mt-2 min-h-[1.25rem]"></p>
+      <p class="text-stone-300 mt-2 break-keep">마음에 드는 직업카드를 골라 인쇄해 보세요!</p>
+      <div class="mt-4 mx-auto max-w-sm">
+        <div class="h-2 rounded-full bg-white/10 overflow-hidden" aria-hidden="true"><div id="progress-bar" class="h-full rounded-full bg-gradient-to-r from-blue-400 to-emerald-400" style="width:0%"></div></div>
+        <p id="progress" role="status" aria-live="polite" class="text-sm text-stone-200 mt-2 min-h-[1.25rem] break-keep"></p>
+      </div>
+      <div id="run-alert" role="alert" class="hidden mt-4 mx-auto max-w-xl glass rounded-2xl p-4 text-sm text-rose-100 border-rose-400/40 bg-rose-500/15 break-keep">
+        <p class="font-bold text-base mb-1">⛔ 생성을 멈췄어요</p>
+        <p id="run-alert-text"></p>
+        <button id="goto-key" class="mt-3 min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold">🔑 API 키 확인하기</button>
+      </div>
       <div class="mt-5 flex flex-wrap justify-center gap-3">
-        <button id="download-all" disabled class="cta bg-emerald-500 text-white font-bold px-6 py-3 rounded-2xl shadow-lg disabled:opacity-40 disabled:cursor-not-allowed">📦 전체 ZIP 다운로드</button>
+        <button id="download-all" disabled class="cta bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-6 py-3 rounded-2xl shadow-lg disabled:opacity-40 disabled:cursor-not-allowed">📦 전체 ZIP 다운로드</button>
+        <button id="retry-failed" class="hidden cta bg-white/10 hover:bg-white/15 border border-rose-300/40 text-rose-100 font-bold px-6 py-3 rounded-2xl">🔁 실패한 카드 다시 시도</button>
         <button id="reset-btn" class="cta bg-white/5 hover:bg-white/10 border border-white/10 text-stone-200 font-bold px-6 py-3 rounded-2xl">🔁 다시 시작</button>
       </div>
+      <p id="slider-hint" class="text-xs text-stone-400 mt-4 break-keep">카드 사진을 좌우로 밀면 변신 전후를 비교할 수 있어요 · 두 번 누르면 크게 보기</p>
     </div>
     <div id="results-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
   </section>
 
-  <footer class="text-center text-stone-500 text-sm mt-20 pb-8">
+  <footer class="text-center text-stone-400 text-sm mt-20 pb-8">
     <p>Made by <a href="https://litt.ly/dot_connector" target="_blank" rel="noopener" class="text-blue-300 hover:underline">김진관 (닷커넥터)</a></p>
     <p class="mt-1 text-xs">Powered by Google Gemini 2.5 Flash Image · 진로 체험 시리즈</p>
   </footer>
 </div>
 
 <!-- Image modal -->
-<div id="image-modal" class="hidden" role="dialog" aria-modal="true">
-  <button id="modal-close" aria-label="닫기" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white text-xl">✕</button>
-  <img id="modal-img" class="max-w-[92vw] max-h-[88vh] rounded-2xl shadow-2xl" alt="확대" />
+<div id="image-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-box">
+    <div class="w-full flex items-center justify-between gap-3">
+      <h2 id="modal-title" class="text-white font-black text-lg">변신 결과 크게 보기</h2>
+      <div class="flex gap-2">
+        <button id="modal-save" class="min-h-[44px] px-4 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm font-bold">💾 저장</button>
+        <button id="modal-close" aria-label="닫기" class="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white text-xl">✕</button>
+      </div>
+    </div>
+    <img id="modal-img" class="max-w-[92vw] max-h-[80vh] rounded-2xl shadow-2xl" alt="" />
+  </div>
 </div>
 
 <script>
@@ -171,15 +220,16 @@ const CAREERS = [
     prompt: "Transform the person in the photo into a powerful professional athlete wearing a modern athletic uniform, standing in a large illuminated sports stadium or arena at golden hour. Strong and confident athletic pose with determined expression." }
 ];
 
+// 저장 버튼 색 — 흰 글자와 대비 4.5:1 이상이 되도록 600~700 단계 사용
 const colorMap = {
-  rose: "from-rose-500 to-pink-500",
-  amber: "from-amber-500 to-orange-500",
-  indigo: "from-indigo-500 to-purple-500",
-  fuchsia: "from-fuchsia-500 to-pink-500",
-  cyan: "from-cyan-500 to-sky-500",
-  emerald: "from-emerald-500 to-teal-500",
-  sky: "from-sky-500 to-blue-500",
-  orange: "from-orange-500 to-amber-500"
+  rose: "from-rose-600 to-pink-600",
+  amber: "from-amber-700 to-orange-700",
+  indigo: "from-indigo-600 to-purple-600",
+  fuchsia: "from-fuchsia-600 to-pink-600",
+  cyan: "from-cyan-700 to-sky-700",
+  emerald: "from-emerald-700 to-teal-700",
+  sky: "from-sky-700 to-blue-600",
+  orange: "from-orange-700 to-amber-700"
 };
 
 const $ = id => document.getElementById(id);
@@ -189,13 +239,18 @@ let results = [];
 let selectedIdx = new Set([0]); // default: 의사
 let runId = 0;      // 생성할 때마다 증가 — 이전 실행의 늦은 응답은 버림
 let runSrc = null;  // 이번 실행에 쓴 사진 (카드 BEFORE·다시 시도에 사용)
+let runStamp = "";  // 이번 실행 시각 (파일 이름이 학생마다 겹치지 않도록)
+let halt = null;    // 키 오류·한도 소진으로 대기열을 멈춘 경우 { kind, message, count }
 let queue = [], activeJobs = 0;
 const controllers = new Set();
 const MAX_CONCURRENCY = 3;          // 동시에 보내는 요청 수
 const REQUEST_TIMEOUT_MS = 90000;   // 요청 1건당 최대 대기 시간
 const MAX_SIDE = 2048, MAX_BYTES = 4 * 1024 * 1024, MIN_SIDE = 256;
+const MAX_FILE_BYTES = 30 * 1024 * 1024; // 이보다 큰 파일은 브라우저가 버거워해서 받지 않음
 const SEND_AS_IS = ["image/jpeg", "image/png", "image/webp"];
 const SAFETY_REASONS = ["SAFETY", "IMAGE_SAFETY", "PROHIBITED_CONTENT", "IMAGE_PROHIBITED_CONTENT", "BLOCKLIST", "SPII"];
+// 이 오류가 나면 같은 키로 남은 요청을 보내도 모두 실패하므로 대기열을 멈춤
+const FATAL = new Set(["key", "auth", "forbidden", "quota"]);
 const ERR = {
   key: "API 키가 올바르지 않아요. 키를 다시 확인해 주세요.",
   auth: "API 키 인증에 실패했어요. 키를 다시 확인해 주세요.",
@@ -208,14 +263,27 @@ const ERR = {
   timeout: "응답이 너무 오래 걸려 중단했어요. 다시 시도해 주세요.",
   safety: "안전 기준에 걸려 이 직업 사진은 만들지 못했어요. 다른 사진이나 직업으로 다시 시도해 주세요.",
   noImage: "AI가 이미지를 돌려주지 않았어요. 다시 시도해 주세요.",
-  unknown: "알 수 없는 오류가 생겼어요. 다시 시도해 주세요."
+  unknown: "알 수 없는 오류가 생겼어요. 다시 시도해 주세요.",
+  halted: "앞선 요청에서 API 키 문제가 확인돼 이 카드는 요청하지 않았어요. 키를 확인한 뒤 다시 시도해 주세요.",
+  haltedQuota: "API 사용 한도를 모두 써서 이 카드는 요청하지 않았어요. 한도가 초기화되거나 다른 키를 넣은 뒤 다시 시도해 주세요."
+};
+const UPLOAD_ERR = {
+  empty: "빈 파일(0바이트)이에요. 사진이 제대로 저장됐는지 확인하고 다른 파일을 골라 주세요.",
+  notImage: "사진(이미지) 파일만 올릴 수 있어요. JPG나 PNG 사진을 골라 주세요.",
+  tooBig: "사진 파일이 너무 커요(30MB까지). 크기를 줄이거나 다른 사진을 골라 주세요.",
+  heic: "HEIC(아이폰 기본 형식) 사진은 이 브라우저에서 열 수 없어요. JPG로 바꾸거나, 아이폰 설정 › 카메라 › 포맷을 '높은 호환성'으로 바꿔 찍은 사진을 올려 주세요.",
+  broken: "사진 파일을 열지 못했어요. 파일이 손상됐을 수 있어요. 다른 JPG나 PNG 사진을 골라 주세요.",
+  key: "API 키에 쓸 수 없는 글자(한글 등)가 섞여 있어요. 키를 다시 복사해 붙여넣어 주세요."
 };
 const SPINNER = '<span class="inline-block w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin align-middle"></span>';
+const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 const showError = (msg) => { const e = $("error-msg"); e.textContent = msg; e.classList.remove("hidden"); };
 const clearError = () => $("error-msg").classList.add("hidden");
 const generating = () => results.some(r => r.status === "loading");
 const extFromMime = m => ({ "image/jpeg": "jpg", "image/jpg": "jpg", "image/webp": "webp" })[m] || "png";
+// 헤더에 넣을 키: 줄바꿈·탭은 지우고, 헤더에 넣을 수 없는 글자(한글 등)가 있으면 null
+const cleanKey = (k) => { const v = k.replace(/[\t\n\r]/g, ""); return /[^\x20-\x7E]/.test(v) ? null : v; };
 
 const updateBtn = () => {
   const n = selectedIdx.size, busy = generating();
@@ -226,23 +294,35 @@ const updateBtn = () => {
   if (label) label.textContent = busy ? "생성 중..." : `선택한 ${n}개 직업 ${results.length ? "다시 " : ""}변신!`;
 };
 
+// 체크박스는 한 번만 그리고, 고를 때는 모양만 바꿈 (다시 그리면 키보드 포커스가 사라짐)
+const OPT_ON = ["bg-blue-500/15", "border-blue-400/50", "text-stone-100"];
+const OPT_OFF = ["bg-white/5", "border-white/10", "text-stone-300", "hover:bg-white/10"];
+const syncCheckboxes = () => {
+  $("career-checkboxes").querySelectorAll(".career-cb").forEach(cb => {
+    const on = selectedIdx.has(parseInt(cb.dataset.i, 10));
+    cb.checked = on;
+    const opt = cb.closest(".career-opt");
+    opt.classList.remove(...(on ? OPT_OFF : OPT_ON));
+    opt.classList.add(...(on ? OPT_ON : OPT_OFF));
+  });
+  updateBtn();
+};
 const renderCheckboxes = () => {
   const box = $("career-checkboxes");
-  box.innerHTML = CAREERS.map((c, i) => {
-    const on = selectedIdx.has(i);
-    return `
-      <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl border cursor-pointer transition select-none
-                    ${on ? 'bg-blue-500/15 border-blue-400/50 text-stone-100' : 'bg-white/5 border-white/10 text-stone-400 hover:bg-white/10'}">
-        <input type="checkbox" data-i="${i}" ${on?'checked':''} class="career-cb w-4 h-4 accent-blue-500" />
-        <span class="text-base">${c.emoji}</span>
+  if (!box.children.length) {
+    box.innerHTML = CAREERS.map((c, i) => `
+      <label class="career-opt flex items-center gap-2 min-h-[44px] px-3 py-2.5 rounded-xl border cursor-pointer transition select-none">
+        <input type="checkbox" data-i="${i}" class="career-cb w-4 h-4 accent-blue-500 shrink-0" />
+        <span class="text-base" aria-hidden="true">${c.emoji}</span>
         <span class="text-sm font-bold">${c.name}</span>
-      </label>`;
-  }).join("");
-  box.querySelectorAll(".career-cb").forEach(cb => cb.addEventListener("change", e => {
-    const i = parseInt(e.target.dataset.i, 10);
-    if (e.target.checked) selectedIdx.add(i); else selectedIdx.delete(i);
-    renderCheckboxes(); updateBtn();
-  }));
+      </label>`).join("");
+    box.querySelectorAll(".career-cb").forEach(cb => cb.addEventListener("change", e => {
+      const i = parseInt(e.target.dataset.i, 10);
+      if (e.target.checked) selectedIdx.add(i); else selectedIdx.delete(i);
+      syncCheckboxes();
+    }));
+  }
+  syncCheckboxes();
 };
 
 const readAsDataURL = (f) => new Promise((res, rej) => {
@@ -252,18 +332,19 @@ const readAsDataURL = (f) => new Promise((res, rej) => {
 });
 const loadImage = (src) => new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = src; });
 
-$("image-upload").addEventListener("change", async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  e.target.value = ""; // 같은 파일을 다시 골라도 change가 오도록
+const handleFile = async (f) => {
+  if (!f) return;
   clearError();
-  if (f.type && !f.type.startsWith("image/")) { showError("사진(이미지) 파일만 올릴 수 있어요. JPG나 PNG 사진을 골라 주세요."); return; }
+  const isHeic = /image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name || "");
+  if (!f.size) { showError(UPLOAD_ERR.empty); return; }
+  if (f.type && !f.type.startsWith("image/") && !isHeic) { showError(UPLOAD_ERR.notImage); return; }
+  if (f.size > MAX_FILE_BYTES) { showError(UPLOAD_ERR.tooBig); return; }
   let dataUrl, img;
   try {
-    if (!f.size) throw new Error("empty");
     dataUrl = await readAsDataURL(f);
     img = await loadImage(dataUrl);
   } catch {
-    showError("이 사진은 브라우저에서 열 수 없는 형식이에요(예: HEIC). JPG나 PNG로 바꿔서 다시 올려 주세요.");
+    showError(isHeic ? UPLOAD_ERR.heic : UPLOAD_ERR.broken);
     return;
   }
   let mime = f.type;
@@ -288,8 +369,19 @@ $("image-upload").addEventListener("change", async (e) => {
   $("generate-area").classList.remove("hidden");
   if (longSide < MIN_SIDE) showError("사진 해상도가 낮아요. 이대로도 만들 수 있지만, 크고 선명한 사진일수록 결과가 좋아요.");
   renderCheckboxes();
-  updateBtn();
+};
+
+$("image-upload").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  e.target.value = ""; // 같은 파일을 다시 골라도 change가 오도록
+  handleFile(f);
 });
+// 사진을 끌어다 놓기 (영역 밖에 떨어뜨려도 페이지가 사진으로 바뀌지 않게 막음)
+const dz = $("drop-zone");
+["dragenter", "dragover"].forEach(t => dz.addEventListener(t, e => { e.preventDefault(); dz.classList.add("dragging"); }));
+["dragleave", "drop"].forEach(t => dz.addEventListener(t, () => dz.classList.remove("dragging")));
+dz.addEventListener("drop", e => { e.preventDefault(); handleFile(e.dataTransfer?.files?.[0]); });
+["dragover", "drop"].forEach(t => window.addEventListener(t, e => e.preventDefault()));
 
 $("api-key").addEventListener("input", (e) => { apiKey = e.target.value.trim(); updateBtn(); });
 
@@ -337,18 +429,18 @@ const fetchOnce = async (url, opts, signal) => {
   }
 };
 
-const callGemini = async (prompt, src, signal, retries = 2) => {
+// key: 실행을 시작할 때 받아 둔 키 — 생성 도중 입력칸을 바꿔도 이번 실행에는 영향 없음
+const callGemini = async (prompt, src, key, signal, retries = 2) => {
   // 키는 주소(?key=)가 아니라 x-goog-api-key 헤더로 보냄 (주소는 기록·로그에 남기 쉬움)
   const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent";
-  const headerKey = apiKey.replace(/[\t\n\r]/g, "");
-  if (/[^\x20-\x7E]/.test(headerKey)) throw apiError("key"); // 헤더에 넣을 수 없는 글자(한글 등)가 섞인 키
+  if (!key) throw apiError("key");
   const body = {
     contents: [{ parts: [{ text: prompt + COMMON_SUFFIX }, { inlineData: { mimeType: src.mime, data: src.base64 } }] }],
     generationConfig: { responseModalities: ["IMAGE"] },
     safetySettings: ["HARASSMENT","HATE_SPEECH","SEXUALLY_EXPLICIT","DANGEROUS_CONTENT"].map(c => ({ category: "HARM_CATEGORY_"+c, threshold: "BLOCK_MEDIUM_AND_ABOVE" }))
   };
   for (let attempt = 0; ; attempt++) {
-    const r = await fetchOnce(url, { method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":headerKey}, body: JSON.stringify(body) }, signal);
+    const r = await fetchOnce(url, { method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key}, body: JSON.stringify(body) }, signal);
     if (!r.ok) {
       const err = errorFromResponse(r.status, r.data);
       // 일시적 요청 제한(429)만 자동 재시도 2회(1.5초·3초 대기). 한도 소진·400/401/403은 바로 실패
@@ -368,25 +460,45 @@ const callGemini = async (prompt, src, signal, retries = 2) => {
 };
 
 // ── 작업 대기열: 동시에 최대 3건 ──
-const enqueue = (i) => { queue.push({ i, run: runId }); pump(); };
+const enqueue = (i, key) => { queue.push({ i, run: runId, key }); pump(); };
 const pump = () => {
   while (activeJobs < MAX_CONCURRENCY && queue.length) {
     const job = queue.shift();
     if (job.run !== runId) continue;
     activeJobs++;
+    results[job.i] = { status: "loading", src: "", phase: "running" };
+    updateCard(job.i);
     runJob(job).finally(() => { activeJobs--; pump(); });
   }
 };
-const runJob = async ({ i, run }) => {
+// 키 오류·한도 소진: 같은 키로 기다리던 요청은 보내지 않고 바로 실패 처리 (카드별 다시 시도는 그대로)
+const haltQueue = (key, e) => {
+  const stopped = queue.filter(j => j.run === runId && j.key === key);
+  queue = queue.filter(j => !stopped.includes(j));
+  const err = e.kind === "quota" ? ERR.haltedQuota : ERR.halted;
+  stopped.forEach(j => { results[j.i] = { status: "fail", src: "", err, halted: true }; updateCard(j.i); });
+  halt = { kind: e.kind, message: e.message, count: (halt?.count || 0) + stopped.length };
+  showHalt();
+};
+const showHalt = () => {
+  const box = $("run-alert");
+  if (!halt) { box.classList.add("hidden"); return; }
+  const skipped = halt.count ? ` 같은 키로 기다리던 ${halt.count}장은 요청하지 않았어요.` : "";
+  const next = halt.kind === "quota" ? " 다른 키를 넣었다면 「실패한 카드 다시 시도」를 눌러 주세요." : " 키를 고친 뒤 「실패한 카드 다시 시도」를 눌러 주세요.";
+  $("run-alert-text").textContent = halt.message + skipped + next;
+  box.classList.remove("hidden");
+};
+const runJob = async ({ i, run, key }) => {
   const ctrl = new AbortController();
   controllers.add(ctrl);
   let update;
   try {
-    const out = await callGemini(CAREERS[i].prompt, runSrc, ctrl.signal);
+    const out = await callGemini(CAREERS[i].prompt, runSrc, key, ctrl.signal);
     update = { status: "ok", src: out.src, ext: out.ext };
   } catch (e) {
     if (e.kind === "abort") return;
     update = { status: "fail", src: "", err: e.kind ? e.message : ERR.unknown };
+    if (run === runId && FATAL.has(e.kind)) haltQueue(key, e);
   } finally {
     controllers.delete(ctrl);
   }
@@ -399,12 +511,19 @@ const runJob = async ({ i, run }) => {
 const updateProgress = () => {
   const act = results.filter(r => r.status !== "skip");
   const done = act.filter(r => r.status === "ok").length, failed = act.filter(r => r.status === "fail").length;
-  const busy = done + failed < act.length;
-  let txt = act.length ? `${done + failed}/${act.length} 완료` + (failed ? ` · ${failed}장 실패` : "") : "";
-  const reasons = [...new Set(act.filter(r => r.status === "fail").map(r => r.err))];
-  if (!busy && failed && reasons.length === 1) txt += ` — ${reasons[0]}`;
+  const finished = done + failed, busy = finished < act.length;
+  let txt = "";
+  if (busy) txt = `만드는 중… ${finished}/${act.length} 완료` + (failed ? ` · ${failed}장 실패` : "");
+  else if (act.length) txt = failed ? `${done}장 완성 · ${failed}장 실패` : `${act.length}장 모두 완성했어요! 🎉`;
+  const reasons = [...new Set(act.filter(r => r.status === "fail" && !r.halted).map(r => r.err))];
+  if (!busy && failed && !halt && reasons.length === 1) txt += ` — ${reasons[0]}`;
   $("progress").textContent = txt;
+  $("progress-bar").style.width = (act.length ? Math.round(finished / act.length * 100) : 0) + "%";
+  $("results-grid").setAttribute("aria-busy", busy ? "true" : "false");
   $("download-all").disabled = busy || done === 0;
+  const retryAll = $("retry-failed");
+  retryAll.classList.toggle("hidden", busy || failed === 0);
+  retryAll.textContent = `🔁 실패한 ${failed}장 다시 시도`;
   updateBtn();
 };
 
@@ -415,6 +534,7 @@ const bindSlider = (wrap) => {
     pct = Math.max(0, Math.min(100, v));
     before.style.width = pct + "%"; handle.style.left = pct + "%";
     wrap.setAttribute("aria-valuenow", Math.round(pct));
+    wrap.setAttribute("aria-valuetext", `원본 ${Math.round(pct)}% · 변신 ${100 - Math.round(pct)}%`);
   };
   const move = (x) => { const rect = wrap.getBoundingClientRect(); set(((x - rect.left) / rect.width) * 100); };
   const stop = () => { dragging = false; };
@@ -429,9 +549,9 @@ const bindSlider = (wrap) => {
   wrap.addEventListener("pointerup", stop);
   wrap.addEventListener("pointercancel", stop);
   wrap.addEventListener("lostpointercapture", stop);
-  const zoom = () => openModal(wrap.querySelector(".ba-after img").src, wrap);
+  const zoom = () => openModal(parseInt(wrap.dataset.i, 10), wrap);
   wrap.addEventListener("keydown", (e) => {
-    const next = { ArrowLeft: pct - 5, ArrowDown: pct - 5, ArrowRight: pct + 5, ArrowUp: pct + 5, Home: 0, End: 100 }[e.key];
+    const next = { ArrowLeft: pct - 5, ArrowDown: pct - 5, ArrowRight: pct + 5, ArrowUp: pct + 5, PageDown: pct - 25, PageUp: pct + 25, Home: 0, End: 100 }[e.key];
     if (next !== undefined) { e.preventDefault(); set(next); }
     else if (e.key === "Enter") { e.preventDefault(); zoom(); }
   });
@@ -442,29 +562,32 @@ const bindSlider = (wrap) => {
 const createCard = (i) => {
   const r = results[i], c = CAREERS[i], grad = colorMap[c.color];
   const inner = r.status === "ok"
-    ? `<div class="ba-wrap" role="slider" tabindex="0" aria-label="${c.name} 변신 전후 비교" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+    ? `<div class="ba-wrap" data-i="${i}" role="slider" tabindex="0" aria-label="${c.name} 변신 전후 비교 (좌우 화살표로 이동, Enter로 크게 보기)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="원본 50% · 변신 50%">
          <div class="ba-after"><img src="${r.src}" alt="${c.name} 변환 후" draggable="false" /></div>
          <div class="ba-before"><img src="${runSrc.dataUrl}" alt="원본" draggable="false" /></div>
-         <div class="ba-handle"><div class="ba-knob">↔</div></div>
-         <span class="ba-label before-label">BEFORE</span>
-         <span class="ba-label after-label">${c.name}</span>
+         <div class="ba-handle"><div class="ba-knob" aria-hidden="true">↔</div></div>
+         <span class="ba-label before-label" aria-hidden="true">BEFORE</span>
+         <span class="ba-label after-label" aria-hidden="true">${c.name}</span>
        </div>`
     : r.status === "fail"
-    ? `<div class="w-full h-full flex flex-col items-center justify-center gap-1 p-4 text-center text-rose-300 text-sm">
-         <p class="font-bold">생성 실패</p>
-         <p class="err-reason text-xs text-rose-200/80 break-keep"></p>
-         <button class="retry-btn mt-2 px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-stone-100 text-xs font-bold">🔁 다시 시도</button>
+    ? `<div class="w-full h-full flex flex-col items-center justify-center gap-1 p-4 text-center text-rose-200 text-sm">
+         <p class="font-bold">${r.halted ? "요청하지 않음" : "생성 실패"}</p>
+         <p class="err-reason text-xs text-rose-100/90 break-keep"></p>
+         <button class="retry-btn mt-2 min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/20 text-stone-100 text-sm font-bold">🔁 다시 시도</button>
        </div>`
-    : `<div class="w-full h-full flex items-center justify-center"><div class="w-10 h-10 border-4 border-stone-600 border-t-blue-400 rounded-full animate-spin"></div></div>`;
+    : `<div class="w-full h-full flex flex-col items-center justify-center gap-3">
+         <div class="w-10 h-10 border-4 border-stone-600 ${r.phase === "running" ? "border-t-blue-400 animate-spin" : "border-t-stone-400"} rounded-full" aria-hidden="true"></div>
+         <p class="text-xs text-stone-300">${r.phase === "running" ? "그리는 중…" : "차례를 기다리는 중"}</p>
+       </div>`;
   const card = document.createElement("div");
   card.className = "glass rounded-3xl overflow-hidden flex flex-col";
   card.dataset.card = i;
   card.innerHTML = `
     <div class="card-print bg-black/30 overflow-hidden">${inner}</div>
     <div class="p-4 text-center">
-      <div class="text-3xl mb-1">${c.emoji}</div>
+      <div class="text-3xl mb-1" aria-hidden="true">${c.emoji}</div>
       <h3 class="font-black text-lg">${c.name}</h3>
-      <button class="dl-btn mt-3 w-full bg-gradient-to-r ${grad} text-white font-bold py-2 rounded-xl text-sm disabled:opacity-40" ${r.status!=="ok"?"disabled":""}>💾 저장</button>
+      <button class="dl-btn mt-3 w-full min-h-[44px] bg-gradient-to-r ${grad} text-white font-bold py-2.5 rounded-xl text-sm disabled:opacity-40" ${r.status!=="ok"?"disabled":""} aria-label="${c.name} 카드 저장">💾 저장</button>
     </div>`;
   card.querySelector(".dl-btn").addEventListener("click", () => downloadOne(i));
   const reason = card.querySelector(".err-reason");
@@ -480,21 +603,59 @@ const renderResults = () => {
   grid.replaceChildren(...results.map((r, i) => r.status === "skip" ? null : createCard(i)).filter(Boolean));
 };
 // 끝난 카드 하나만 다시 그림 (다른 카드의 슬라이더 위치는 그대로)
-const updateCard = (i) => { $("results-grid").querySelector(`[data-card="${i}"]`)?.replaceWith(createCard(i)); };
-
-const retryOne = (i) => {
-  if (results[i]?.status !== "fail" || !runSrc) return;
-  if (!apiKey) { showError("API 키를 입력해 주세요."); $("api-key").focus(); return; }
-  results[i] = { status: "loading", src: "" };
-  updateCard(i); updateProgress();
-  enqueue(i);
+const updateCard = (i) => {
+  const old = $("results-grid").querySelector(`[data-card="${i}"]`);
+  if (!old) return;
+  const hadFocus = old.contains(document.activeElement);
+  const card = createCard(i);
+  old.replaceWith(card);
+  if (hadFocus) (card.querySelector(".ba-wrap, .retry-btn") || card.querySelector(".dl-btn")).focus();
 };
 
-const fileName = (i) => `직업카드_${CAREERS[i].name}.${results[i].ext || "png"}`;
+// 다시 시도는 지금 입력칸에 있는 키로 보냄 (키를 고친 뒤 다시 시도하는 경우)
+const retryKey = () => {
+  if (!apiKey) { showError("API 키를 입력해 주세요."); $("api-key").focus(); return null; }
+  const key = cleanKey(apiKey);
+  if (!key) { showError(UPLOAD_ERR.key); $("api-key").focus(); return null; }
+  return key;
+};
+const retry = (idx) => {
+  idx = idx.filter(i => results[i]?.status === "fail");
+  if (!idx.length || !runSrc) return;
+  const key = retryKey(); if (!key) return;
+  clearError();
+  halt = null; showHalt();
+  idx.forEach(i => { results[i] = { status: "loading", src: "", phase: "queued" }; updateCard(i); });
+  updateProgress();
+  idx.forEach(i => enqueue(i, key));
+};
+const retryOne = (i) => retry([i]);
+$("retry-failed").addEventListener("click", () => retry(results.map((_, i) => i)));
+$("goto-key").addEventListener("click", () => {
+  $("api-key").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
+  $("api-key").focus({ preventScroll: true });
+  $("api-key").select();
+});
+
+const fileName = (i) => `직업카드_${CAREERS[i].name}_${runStamp}.${results[i].ext || "png"}`;
+const dataUrlToBlob = (src) => {
+  const [head, b64] = src.split(",");
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+  return new Blob([bytes], { type: head.match(/^data:([^;,]+)/)?.[1] || "image/png" });
+};
+// 개별 저장도 ZIP과 같이 Blob 주소로 내려받고, 잠시 뒤 주소를 해제해 메모리를 돌려줌
+const saveBlob = (blob, name) => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.style.display = "none";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+};
 const downloadOne = (i) => {
   const r = results[i]; if (r?.status !== "ok") return;
-  const a = document.createElement("a");
-  a.href = r.src; a.download = fileName(i); a.click();
+  try { saveBlob(dataUrlToBlob(r.src), fileName(i)); }
+  catch { showError("이미지를 저장하지 못했어요. 크게 보기에서 사진을 길게 눌러 저장해 주세요."); }
 };
 
 $("download-all").addEventListener("click", async () => {
@@ -505,9 +666,7 @@ $("download-all").addEventListener("click", async () => {
     const zip = new JSZip();
     results.forEach((r, i) => { if (r.status === "ok") zip.file(fileName(i), r.src.split(",")[1], { base64: true }); });
     const blob = await zip.generateAsync({ type: "blob" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "career_cards.zip"; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveBlob(blob, `직업카드_${runStamp}.zip`);
   } catch {
     showError("ZIP 파일을 만들지 못했어요. 카드를 하나씩 저장해 주세요.");
   } finally {
@@ -517,41 +676,65 @@ $("download-all").addEventListener("click", async () => {
 
 $("reset-btn").addEventListener("click", () => location.reload());
 
-let modalTrigger = null;
-const openModal = (src, trigger) => {
+// ── 크게 보기: 열려 있는 동안 뒤쪽 화면은 inert로 막고, Tab은 창 안에서만 돎 ──
+let modalTrigger = null, modalIdx = -1;
+const modalOpen = () => !$("image-modal").classList.contains("hidden");
+const openModal = (i, trigger) => {
+  if (results[i]?.status !== "ok") return;
   modalTrigger = trigger || document.activeElement;
-  $("modal-img").src = src; $("image-modal").classList.remove("hidden"); document.body.style.overflow = "hidden";
+  modalIdx = i;
+  $("modal-img").src = results[i].src;
+  $("modal-img").alt = `${CAREERS[i].name} 변신 결과`;
+  $("modal-title").textContent = `${CAREERS[i].emoji} ${CAREERS[i].name} 변신 결과`;
+  $("image-modal").classList.remove("hidden"); document.body.style.overflow = "hidden";
+  $("app").inert = true;
   $("modal-close").focus();
 };
 const closeModal = () => {
-  if ($("image-modal").classList.contains("hidden")) return;
+  if (!modalOpen()) return;
   $("image-modal").classList.add("hidden"); document.body.style.overflow = "";
+  $("app").inert = false;
   if (modalTrigger && document.contains(modalTrigger)) modalTrigger.focus();
-  modalTrigger = null;
+  modalTrigger = null; modalIdx = -1;
 };
 $("modal-close").addEventListener("click", closeModal);
+$("modal-save").addEventListener("click", () => downloadOne(modalIdx));
 $("image-modal").addEventListener("click", e => { if (e.target.id === "image-modal") closeModal(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+document.addEventListener("keydown", e => {
+  if (!modalOpen()) return;
+  if (e.key === "Escape") { e.preventDefault(); closeModal(); return; }
+  if (e.key === "Tab") {
+    const items = [$("modal-save"), $("modal-close")];
+    const at = items.indexOf(document.activeElement);
+    e.preventDefault();
+    items[(at + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+  }
+});
 
-$("select-all").addEventListener("click", () => { selectedIdx = new Set(CAREERS.map((_,i)=>i)); renderCheckboxes(); updateBtn(); });
-$("clear-all").addEventListener("click", () => { selectedIdx = new Set(); renderCheckboxes(); updateBtn(); });
+$("select-all").addEventListener("click", () => { selectedIdx = new Set(CAREERS.map((_,i)=>i)); syncCheckboxes(); });
+$("clear-all").addEventListener("click", () => { selectedIdx = new Set(); syncCheckboxes(); });
 
 $("generate-btn").addEventListener("click", () => {
   if (generating() || !originalImage || !apiKey || selectedIdx.size === 0) return;
+  const key = cleanKey(apiKey); // 이번 실행 동안 쓸 키를 한 번만 받아 둠
+  if (!key) { showError(UPLOAD_ERR.key); $("api-key").focus(); return; }
   clearError();
   controllers.forEach(c => c.abort()); controllers.clear(); queue = [];
   runId++;
   runSrc = originalImage;
+  halt = null; showHalt();
+  const now = new Date(), pad = n => String(n).padStart(2, "0");
+  runStamp = `${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
 
   // Initialize results for selected only
-  results = CAREERS.map((_, i) => selectedIdx.has(i) ? { status: "loading", src: "" } : { status: "skip", src: "" });
+  results = CAREERS.map((_, i) => selectedIdx.has(i) ? { status: "loading", src: "", phase: "queued" } : { status: "skip", src: "" });
   $("result-title").textContent = `${selectedIdx.size}가지 직업 변신 결과`;
   $("results-section").classList.remove("hidden");
   renderResults();
   updateProgress();
-  $("results-section").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("results-section").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
 
-  [...selectedIdx].sort((a, b) => a - b).forEach(enqueue);
+  [...selectedIdx].sort((a, b) => a - b).forEach(i => enqueue(i, key));
 });
 </script>
 </body>
