@@ -484,7 +484,7 @@ const showHalt = () => {
   const box = $("run-alert");
   if (!halt) { box.classList.add("hidden"); return; }
   const skipped = halt.count ? ` 같은 키로 기다리던 ${halt.count}장은 요청하지 않았어요.` : "";
-  const next = halt.kind === "quota" ? " 다른 키를 넣었다면 「실패한 카드 다시 시도」를 눌러 주세요." : " 키를 고친 뒤 「실패한 카드 다시 시도」를 눌러 주세요.";
+  const next = halt.kind === "quota" ? " 다른 키를 넣었다면 아래 🔁 다시 시도 버튼을 눌러 주세요." : " 키를 고친 뒤 아래 🔁 다시 시도 버튼을 눌러 주세요.";
   $("run-alert-text").textContent = halt.message + skipped + next;
   box.classList.remove("hidden");
 };
