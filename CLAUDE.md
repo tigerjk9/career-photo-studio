@@ -28,6 +28,7 @@
 
 ## 변경 핵심 이력
 - 2026-04-19: 초기 출시 → 사용자 선택 모드 → Before/After 슬라이더
+- 2026-12-20: 안전 설정을 `BLOCK_NONE` → `BLOCK_MEDIUM_AND_ABOVE`(아이 사진 사용 고려). API 키는 주소(`?key=`) 대신 `x-goog-api-key` 헤더로 전송
 
 ## 관련 문서
 - [PRD.md](./PRD.md)
